@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BBM Armada — Aplikasi Web Pencatatan BBM, Google Drive &amp; Excel</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M3 22V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"/>
+            <path d="M14 10h2a2 2 0 0 1 2 2v5a2 2 0 0 0 4 0V9l-3-3"/>
+            <path d="M6 8h5v4H6z"/>
+            <path d="M2 22h13"/>
+          </svg>
+        </div>
+        <div>
+          <h1 id="brandCompanyName">BBM Armada</h1>
+          <p class="brand-sub">Web Online • Foto Google Drive • Rekap &amp; Export Excel</p>
+        </div>
+      </div>
+
+      <div class="topbar-status">
+        <span id="driveModeBadge" class="status-pill status-local">Mode Browser Lokal</span>
+      </div>
+    </div>
+
+    <nav class="nav-tabs container" aria-label="Menu utama">
+      <button class="nav-tab active" data-tab="driver" type="button">
+        <span class="tab-dot"></span> Input Driver
+      </button>
+      <button class="nav-tab" data-tab="recap" type="button">
+        Rekap &amp; Data BBM
+      </button>
+      <button class="nav-tab" data-tab="settings" type="button">
+        Armada &amp; Cloud Drive
+      </button>
+    </nav>
+  </header>
+
+  <main class="container main-content">
+    <!-- TAB 1: INPUT DRIVER -->
+    <section id="tab-driver" class="tab-panel active">
+      <div class="driver-layout">
+        <div class="card form-card">
+          <div class="card-header">
+            <div>
+              <h2>Form Pencatatan Pengisian BBM</h2>
+              <p class="muted">Isi nopol kendaraan, KM pengisian, BBM, dan foto struk / odometer.</p>
+            </div>
+          </div>
+
+          <div class="auto-date-banner">
+            <div class="auto-date-left">
+              <span class="auto-badge">OTOMATIS</span>
+              <div>
+                <div class="auto-date-label">Tanggal &amp; Jam Pengisian (Saat Ini)</div>
+                <div id="liveAutoDate" class="auto-date-value">Memuat waktu...</div>
+              </div>
+            </div>
+            <span class="lock-note">Terkunci otomatis</span>
+          </div>
+
+          <form id="fuelForm" class="fuel-form" novalidate>
+            <div class="form-group">
+              <label for="nopolInput">Nopol Kendaraan <span class="req">*</span></label>
+              <input
+                type="text"
+                id="nopolInput"
+                name="nopol"
+                list="nopolDatalist"
+                placeholder="Contoh: B 9124 TXZ"
+                autocomplete="off"
+                required
+              />
+              <datalist id="nopolDatalist"></datalist>
+              <div id="quickNopolChips" class="chip-row"></div>
+              <div id="lastKmInfo" class="helper-box hidden"></div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="odometerInput">KM Saat Pengisian <span class="req">*</span></label>
+                <div class="input-with-unit">
+                  <input
+                    type="number"
+                    id="odometerInput"
+                    name="odometer_km"
+                    inputmode="decimal"
+                    step="0.1"
+                    min="0"
+                    placeholder="Contoh: 125450"
+                    required
+                  />
+                  <span class="unit">KM</span>
+                </div>
+                <div id="distancePreview" class="field-hint"></div>
+              </div>
+
+              <div class="form-group">
+                <label for="fuelTypeInput">Jenis BBM <span class="req">*</span></label>
+                <select id="fuelTypeInput" name="fuel_type">
+                  <option value="Solar">Solar / Bio Solar</option>
+                  <option value="Dexlite">Dexlite</option>
+                  <option value="Pertamina Dex">Pertamina Dex</option>
+                  <option value="Pertalite">Pertalite</option>
+                  <option value="Pertamax">Pertamax</option>
+                  <option value="Pertamax Turbo">Pertamax Turbo</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="litersInput">Jumlah Pengisian (Liter) <span class="req">*</span></label>
+                <div class="input-with-unit">
+                  <input
+                    type="number"
+                    id="litersInput"
+                    name="liters"
+                    inputmode="decimal"
+                    step="0.01"
+                    min="0"
+                    placeholder="Contoh: 35.5"
+                    required
+                  />
+                  <span class="unit">Liter</span>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="costInput">Total Biaya BBM (Rp) <span class="req">*</span></label>
+                <div class="input-with-prefix">
+                  <span class="prefix">Rp</span>
+                  <input
+                    type="number"
+                    id="costInput"
+                    name="total_cost"
+                    inputmode="numeric"
+                    step="100"
+                    min="0"
+                    placeholder="Contoh: 241400"
+                    required
+                  />
+                </div>
+                <div id="pricePerLiterHint" class="field-hint"></div>
+              </div>
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="driverNameInput">Nama Driver</label>
+                <input type="text" id="driverNameInput" placeholder="Nama pengemudi" />
+              </div>
+              <div class="form-group">
+                <label for="spbuInput">Lokasi / Nama SPBU</label>
+                <input type="text" id="spbuInput" placeholder="Contoh: SPBU KM 57 / Bekasi" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="notesInput">Catatan Tambahan</label>
+              <input type="text" id="notesInput" placeholder="Opsional, misal: isi penuh, kirim Surabaya" />
+            </div>
+
+            <div class="form-group">
+              <label>Foto Struk / Odometer <span class="req">*</span></label>
+              <div class="photo-upload-box">
+                <input type="file" id="photoCameraInput" accept="image/*" capture="environment" class="hidden-file" />
+                <input type="file" id="photoGalleryInput" accept="image/*" class="hidden-file" />
+                <div id="photoPlaceholder" class="photo-placeholder">
+                  <div class="photo-actions">
+                    <button type="button" id="btnTakePhoto" class="btn btn-secondary">
+                      Ambil Foto Kamera
+                    </button>
+                    <button type="button" id="btnChoosePhoto" class="btn btn-outline">
+                      Pilih File Gambar
+                    </button>
+                  </div>
+                  <p class="muted small">
+                    Foto otomatis dikompres &amp; disimpan ke
+                    <strong id="photoDestText">Penyimpanan Browser Lokal</strong>.
+                  </p>
+                </div>
+                <div id="photoPreviewWrap" class="photo-preview-wrap hidden">
+                  <img id="photoPreviewImg" alt="Preview foto struk/odometer" />
+                  <div class="photo-preview-meta">
+                    <span id="photoMetaText">Siap diunggah</span>
+                    <button type="button" id="btnRemovePhoto" class="btn btn-sm btn-danger-outline">
+                      Ganti Foto
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <button type="submit" id="btnSubmitFuel" class="btn btn-primary btn-lg btn-block">
+              Simpan Pencatatan BBM
+            </button>
+          </form>
+        </div>
+
+        <aside class="card recent-card">
+          <div class="card-header">
+            <div>
+              <h3>Catatan Terbaru</h3>
+              <p class="muted small">5 pengisian terakhir</p>
+            </div>
+            <button type="button" class="btn btn-sm btn-outline" id="btnGoRecap">
+              Lihat Rekap
+            </button>
+          </div>
+          <div id="recentLogsList" class="recent-list">
+            <div class="empty-state small">Belum ada data pengisian BBM.</div>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- TAB 2: REKAP & DATA BBM -->
+    <section id="tab-recap" class="tab-panel">
+      <div class="card filter-card">
+        <div class="filter-header">
+          <div>
+            <h2>Rekap &amp; Data Pemakaian BBM</h2>
+            <p class="muted small">Filter berdasarkan tanggal atau nopol, lalu unduh Excel (.xlsx).</p>
+          </div>
+          <div class="export-actions">
+            <button type="button" id="btnRefreshCloud" class="btn btn-outline btn-sm hidden">
+              Sinkronisasi Cloud
+            </button>
+            <button type="button" id="btnSeedDemo" class="btn btn-outline btn-sm">
+              Muat Data Contoh
+            </button>
+            <button type="button" id="btnDownloadExcel" class="btn btn-emerald">
+              Download Excel (.xlsx)
+            </button>
+          </div>
+        </div>
+
+        <div class="filter-grid">
+          <div class="form-group">
+            <label for="filterStartDate">Dari Tanggal</label>
+            <input type="date" id="filterStartDate" />
+          </div>
+          <div class="form-group">
+            <label for="filterEndDate">Sampai Tanggal</label>
+            <input type="date" id="filterEndDate" />
+          </div>
+          <div class="form-group">
+            <label for="filterNopol">Nopol Kendaraan</label>
+            <select id="filterNopol">
+              <option value="">Semua Armada</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="filterFuelType">Jenis BBM</label>
+            <select id="filterFuelType">
+              <option value="">Semua Jenis BBM</option>
+              <option value="Solar">Solar / Bio Solar</option>
+              <option value="Dexlite">Dexlite</option>
+              <option value="Pertamina Dex">Pertamina Dex</option>
+              <option value="Pertalite">Pertalite</option>
+              <option value="Pertamax">Pertamax</option>
+              <option value="Pertamax Turbo">Pertamax Turbo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="filterSearch">Cari Driver / SPBU / Catatan</label>
+            <input type="text" id="filterSearch" placeholder="Kata kunci..." />
+          </div>
+          <div>
+            <button type="button" id="btnResetFilters" class="btn btn-outline">Reset</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-label">Total Pengisian</div>
+          <div id="kpiFills" class="kpi-value">0</div>
+          <div id="kpiVehiclesSub" class="kpi-sub">0 armada tercatat</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Konsumsi BBM</div>
+          <div id="kpiLiters" class="kpi-value">0 L</div>
+          <div id="kpiAvgCostLiter" class="kpi-sub">Rata-rata Rp 0/L</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Biaya BBM</div>
+          <div id="kpiCost" class="kpi-value">Rp 0</div>
+          <div class="kpi-sub">Akumulasi sesuai filter</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Total Jarak Tempuh</div>
+          <div id="kpiDistance" class="kpi-value">0 KM</div>
+          <div class="kpi-sub">Selisih antar pengisian</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Rata-rata Efisiensi</div>
+          <div id="kpiEfficiency" class="kpi-value">-</div>
+          <div class="kpi-sub">KM per Liter</div>
+        </div>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <div class="card-header"><h3>Pemakaian BBM per Armada (Liter)</h3></div>
+          <div id="chartByVehicle" class="chart-box"></div>
+        </div>
+        <div class="card">
+          <div class="card-header"><h3>Tren Biaya BBM Harian (Rp)</h3></div>
+          <div id="chartDailyTrend" class="chart-box"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Rekap Pemakaian BBM per Armada (Nopol)</h3>
+            <p class="muted small">Klik baris nopol untuk memfilter data di bawah.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nopol</th>
+                <th>Nama / Jenis Unit</th>
+                <th class="num">Jml Isi</th>
+                <th class="num">KM Awal</th>
+                <th class="num">KM Akhir</th>
+                <th class="num">Total Jarak</th>
+                <th class="num">Total Liter</th>
+                <th class="num">Total Biaya</th>
+                <th class="num">Rata-rata</th>
+                <th>Isi Terakhir</th>
+              </tr>
+            </thead>
+            <tbody id="recapVehicleBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h3>Data Detail Pengisian BBM</h3>
+            <p id="logsCountSub" class="muted small">0 data ditampilkan</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Tanggal (Otomatis)</th>
+                <th>Nopol</th>
+                <th>Driver</th>
+                <th class="num">KM Pengisian</th>
+                <th class="num">Jarak</th>
+                <th>Jenis BBM</th>
+                <th class="num">Liter</th>
+                <th class="num">Total Biaya</th>
+                <th class="num">KM/L</th>
+                <th>SPBU</th>
+                <th>Foto (Google Drive)</th>
+                <th>Aksi</th>
+              </tr>
+            </thead>
+            <tbody id="logsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: ARMADA & CLOUD DRIVE -->
+    <section id="tab-settings" class="tab-panel">
+      <div class="settings-grid">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Master Data Armada</h2>
+              <p class="muted small">Daftarkan nopol kendaraan agar driver tinggal pilih cepat.</p>
+            </div>
+          </div>
+
+          <form id="vehicleForm">
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="vehNopol">Nopol Kendaraan <span class="req">*</span></label>
+                <input type="text" id="vehNopol" placeholder="B 9124 TXZ" required />
+              </div>
+              <div class="form-group">
+                <label for="vehName">Nama / Kode Unit</label>
+                <input type="text" id="vehName" placeholder="Truk Engkel #01" />
+              </div>
+            </div>
+            <div class="grid-2">
+              <div class="form-group">
+                <label for="vehType">Jenis / Merk Kendaraan</label>
+                <input type="text" id="vehType" placeholder="Mitsubishi Colt Diesel" />
+              </div>
+              <div class="form-group">
+                <label for="vehFuel">BBM Default</label>
+                <select id="vehFuel">
+                  <option value="Solar">Solar / Bio Solar</option>
+                  <option value="Dexlite">Dexlite</option>
+                  <option value="Pertamina Dex">Pertamina Dex</option>
+                  <option value="Pertalite">Pertalite</option>
+                  <option value="Pertamax">Pertamax</option>
+                  <option value="Pertamax Turbo">Pertamax Turbo</option>
+                </select>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary">Tambah / Perbarui Armada</button>
+          </form>
+
+          <div class="table-wrap mt-md">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nopol</th>
+                  <th>Unit</th>
+                  <th>BBM</th>
+                  <th class="num">KM Terakhir</th>
+                  <th>Aksi</th>
+                </tr>
+              </thead>
+              <tbody id="vehiclesTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2>Integrasi Cloud Google Drive &amp; Google Sheets</h2>
+              <p class="muted small">
+                Hubungkan aplikasi web Vercel ini dengan Google Apps Script agar foto tersimpan di Google Drive dan seluruh data driver tersinkron di Google Sheets.
+              </p>
+            </div>
+          </div>
+
+          <form id="settingsForm">
+            <div class="form-group">
+              <label for="setCompanyName">Nama Perusahaan / Armada</label>
+              <input type="text" id="setCompanyName" placeholder="Armada Logistik" />
+            </div>
+
+            <div class="form-group">
+              <label for="setMode">Mode Penyimpanan Data &amp; Foto</label>
+              <select id="setMode">
+                <option value="local">Mode Browser Lokal (Untuk Uji Coba di Perangkat Ini)</option>
+                <option value="cloud">Mode Cloud Tim (Google Drive + Google Sheets via Apps Script)</option>
+              </select>
+            </div>
+
+            <div id="cloudFields" class="hidden">
+              <div class="form-group">
+                <label for="setScriptUrl">Web App URL Google Apps Script <span class="req">*</span></label>
+                <input type="url" id="setScriptUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+              </div>
+
+              <div class="form-group">
+                <label for="setFolderId">Google Drive Folder ID (Opsional)</label>
+                <input type="text" id="setFolderId" placeholder="Contoh: 1AbCdEfGhIjKlMnOpQrStUvWxYz" />
+              </div>
+
+              <div class="guide-box">
+                <div class="guide-head">
+                  <strong>Cara Setup Google Drive + Sheets (3 Menit)</strong>
+                  <button type="button" id="btnCopyCode" class="btn btn-sm btn-outline">Salin Code.gs</button>
+                </div>
+                <ol class="guide-list">
+                  <li>Buka <strong>script.google.com</strong> &rarr; klik <strong>New Project</strong>.</li>
+                  <li>Tempel kode <code>Code.gs</code> di bawah ini, lalu klik <strong>Deploy &rarr; New deployment &rarr; Web app</strong> (<em>Who has access: Anyone</em>).</li>
+                  <li>Tempel Web App URL ke kolom di atas &amp; klik <strong>Simpan &amp; Tes Koneksi</strong>.</li>
+                  <li>Klik <strong>Salin Link Khusus Driver</strong> dan bagikan ke WhatsApp driver agar HP driver otomatis terhubung!</li>
+                </ol>
+                <pre id="codePreview" class="code-preview"></pre>
+              </div>
+            </div>
+
+            <div class="settings-actions">
+              <button type="submit" class="btn btn-primary">Simpan Pengaturan</button>
+              <button type="button" id="btnTestCloud" class="btn btn-outline">Tes Koneksi</button>
+              <button type="button" id="btnCopyDriverLink" class="btn btn-secondary hidden">
+                Salin Link Khusus Driver
+              </button>
+            </div>
+            <div id="cloudTestResult" class="helper-box hidden"></div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="photoModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="photoModalBackdrop"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <strong id="photoModalTitle">Bukti Foto Pengisian BBM</strong>
+        <button type="button" id="btnClosePhotoModal" class="btn btn-sm btn-outline">Tutup</button>
+      </div>
+      <div class="modal-body">
+        <img id="photoModalImg" alt="Foto bukti pengisian BBM" />
+      </div>
+      <div class="modal-foot">
+        <a id="photoModalDriveLink" href="#" target="_blank" rel="noopener" class="btn btn-primary btn-sm">
+          Buka di Tab Baru / Google Drive
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/xlsx.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
