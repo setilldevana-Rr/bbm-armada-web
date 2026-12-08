@@ -4,6 +4,8 @@
   var SETTINGS_KEY = "bbm_armada_settings_v1";
   var VEHICLES_KEY = "bbm_armada_vehicles_v1";
   var LOGS_KEY = "bbm_armada_logs_v1";
+  var ADMIN_SESSION_KEY = "bbm_armada_admin_unlocked_v1";
+  var ADMIN_PASS = "Rhesky11";
   var DB_NAME = "bbm_armada_idb";
   var STORE_PHOTOS = "photos";
 
@@ -28,6 +30,10 @@
     lastKmForNopol: null,
     selectedPhotoData: "",
     selectedPhotoName: "",
+    editPhotoData: "",
+    editPhotoName: "",
+    adminUnlocked: false,
+    pendingAdminTab: "",
   };
 
   function $(id) {
@@ -366,6 +372,55 @@
     $("photoDestText").textContent = isCloud ? "Google Drive" : "Penyimpanan Browser Lokal";
     $("btnRefreshCloud").classList.toggle("hidden", !isCloud);
     $("btnCopyDriverLink").classList.toggle("hidden", !isCloud);
+    $("btnLockAdmin").classList.toggle("hidden", !state.adminUnlocked);
+    document.querySelectorAll(".tab-lock").forEach(function (el) {
+      el.textContent = state.adminUnlocked ? "🔓" : "🔒";
+    });
+  }
+
+  function activateTab(tab) {
+    if ((tab === "recap" || tab === "settings") && !state.adminUnlocked) {
+      state.pendingAdminTab = tab;
+      openAdminAuthModal();
+      return;
+    }
+    document.querySelectorAll(".nav-tab").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.tab === tab);
+    });
+    document.querySelectorAll(".tab-panel").forEach(function (p) {
+      p.classList.toggle("active", p.id === "tab-" + tab);
+    });
+    if (tab === "recap") renderRecap();
+    if (tab === "settings") {
+      renderVehiclesUI();
+      renderSettingsForm();
+    }
+  }
+
+  function openAdminAuthModal() {
+    $("adminPasswordInput").value = "";
+    $("adminAuthError").classList.add("hidden");
+    $("adminAuthModal").classList.remove("hidden");
+    setTimeout(function () { $("adminPasswordInput").focus(); }, 30);
+  }
+
+  function closeAdminAuthModal() {
+    $("adminAuthModal").classList.add("hidden");
+    $("adminPasswordInput").value = "";
+    $("adminAuthError").classList.add("hidden");
+    state.pendingAdminTab = "";
+  }
+
+  function lockAdmin() {
+    state.adminUnlocked = false;
+    try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (e) {}
+    updateModeIndicators();
+    renderRecentLogs();
+    $("recapVehicleBody").innerHTML = "";
+    $("logsTableBody").innerHTML = "";
+    $("vehiclesTableBody").innerHTML = "";
+    activateTab("driver");
+    showToast("Akses admin telah dikunci kembali.");
   }
 
   function getLastKmForNopol(nopol) {
@@ -496,7 +551,10 @@
         "</div>" +
         '<div class="recent-right">' +
         '<div class="recent-cost">' + formatIDR(l.total_cost) + "</div>" +
-        (l.photo_url ? '<button type="button" class="btn btn-sm btn-outline" style="margin-top:4px" data-view-photo="' + escapeHtml(l.photo_url) + '" data-view-title="' + escapeHtml(l.nopol) + '">Foto</button>' : "") +
+        '<div class="action-btns" style="margin-top:4px">' +
+        (state.adminUnlocked ? '<button type="button" class="btn btn-sm btn-outline" data-edit-log="' + l.id + '">Edit</button>' : "") +
+        (l.photo_url ? '<button type="button" class="btn btn-sm btn-outline" data-view-photo="' + escapeHtml(l.photo_url) + '" data-view-title="' + escapeHtml(l.nopol) + '">Foto</button>' : "") +
+        "</div>" +
         "</div>" +
         "</div>"
       );
@@ -533,6 +591,7 @@
   }
 
   function renderRecap() {
+    if (!state.adminUnlocked) return;
     var data = computeRecapFromLogs(state.logs, state.vehicles, getFilters());
     var s = data.summary;
     $("kpiFills").textContent = formatNum(s.total_fills);
@@ -598,7 +657,10 @@
           '<td class="num">' + (l.km_per_liter !== null ? formatNum(l.km_per_liter, 2) : "-") + "</td>" +
           "<td>" + escapeHtml(l.spbu_location || "-") + "</td>" +
           "<td>" + photoCell + "</td>" +
-          '<td><button type="button" class="btn btn-sm btn-danger-outline" data-del-log="' + l.id + '">Hapus</button></td>' +
+          '<td><div class="action-btns">' +
+            '<button type="button" class="btn btn-sm btn-outline" data-edit-log="' + l.id + '">Edit</button>' +
+            '<button type="button" class="btn btn-sm btn-danger-outline" data-del-log="' + l.id + '">Hapus</button>' +
+          "</div></td>" +
           "</tr>"
         );
       }).join("");
@@ -606,6 +668,7 @@
   }
 
   function renderSettingsForm() {
+    if (!state.adminUnlocked) return;
     $("setCompanyName").value = state.settings.companyName || "";
     $("setMode").value = state.settings.mode || "local";
     $("setScriptUrl").value = state.settings.scriptUrl || "";
@@ -770,6 +833,124 @@
     }
   }
 
+  function openEditModal(logId) {
+    var item = state.logs.find(function (l) { return Number(l.id) === Number(logId); });
+    if (!item) return showToast("Data pengisian tidak ditemukan.", "error");
+
+    state.editPhotoData = "";
+    state.editPhotoName = "";
+    $("editPhotoInput").value = "";
+    $("editLogId").value = item.id;
+    $("editFilledAtText").textContent = formatDateTimeID(item.filled_at);
+    $("editNopolInput").value = item.nopol || "";
+    $("editKmInput").value = item.odometer_km !== undefined ? item.odometer_km : "";
+    $("editFuelTypeInput").value = item.fuel_type || "Solar";
+    $("editLitersInput").value = item.liters !== undefined ? item.liters : "";
+    $("editCostInput").value = item.total_cost !== undefined ? item.total_cost : "";
+    $("editDriverInput").value = item.driver_name || "";
+    $("editSpbuInput").value = item.spbu_location || "";
+    $("editNotesInput").value = item.notes || "";
+    $("editPhotoStatus").textContent = item.photo_url
+      ? "Mempertahankan foto yang ada"
+      : "Belum ada foto terlampir";
+    $("editModal").classList.remove("hidden");
+  }
+
+  function closeEditModal() {
+    $("editModal").classList.add("hidden");
+    state.editPhotoData = "";
+    state.editPhotoName = "";
+    $("editPhotoInput").value = "";
+  }
+
+  async function handleEditSubmit(e) {
+    e.preventDefault();
+    var id = Number($("editLogId").value);
+    var nopol = normalizeNopol($("editNopolInput").value);
+    var km = Number($("editKmInput").value);
+    var liters = Number($("editLitersInput").value);
+    var cost = Number($("editCostInput").value);
+
+    if (!nopol) return showToast("Nopol kendaraan wajib diisi.", "error");
+    if (!Number.isFinite(km) || $("editKmInput").value === "" || km < 0) {
+      return showToast("KM saat pengisian wajib diisi dengan angka valid.", "error");
+    }
+    if (!liters || liters <= 0) return showToast("Jumlah liter wajib diisi.", "error");
+    if (!cost || cost <= 0) return showToast("Total biaya BBM wajib diisi.", "error");
+
+    var btn = $("btnSaveEditLog");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+
+    try {
+      if (state.settings.mode === "cloud" && state.settings.scriptUrl) {
+        var payload = {
+          action: "update_log",
+          id: id,
+          folderId: state.settings.folderId,
+          nopol: nopol,
+          odometer_km: km,
+          fuel_type: $("editFuelTypeInput").value,
+          liters: liters,
+          total_cost: cost,
+          driver_name: $("editDriverInput").value.trim(),
+          spbu_location: $("editSpbuInput").value.trim(),
+          notes: $("editNotesInput").value.trim(),
+        };
+        if (state.editPhotoData) {
+          payload.photo_data = state.editPhotoData;
+        }
+        await cloudPost(payload);
+        showToast("Perubahan data " + nopol + " berhasil disimpan ke Cloud!");
+        closeEditModal();
+        await syncData(false);
+      } else {
+        var idx = state.logs.findIndex(function (l) { return Number(l.id) === id; });
+        if (idx === -1) throw new Error("Data tidak ditemukan.");
+        var existing = state.logs[idx];
+        var nextPhotoUrl = existing.photo_url || "";
+        var nextStorage = existing.photo_storage || "local";
+        if (state.editPhotoData) {
+          var photoKey = "idb:" + id + "_" + Date.now();
+          await savePhotoIdb(photoKey, state.editPhotoData);
+          nextPhotoUrl = photoKey;
+          nextStorage = "local";
+        }
+        state.logs[idx] = Object.assign({}, existing, {
+          nopol: nopol,
+          odometer_km: km,
+          fuel_type: $("editFuelTypeInput").value,
+          liters: liters,
+          total_cost: cost,
+          driver_name: $("editDriverInput").value.trim(),
+          spbu_location: $("editSpbuInput").value.trim(),
+          notes: $("editNotesInput").value.trim(),
+          photo_url: nextPhotoUrl,
+          photo_storage: nextStorage,
+        });
+        state.logs = recomputeDistances(state.logs);
+        if (!state.vehicles.some(function (v) { return normalizeNopol(v.nopol) === nopol; })) {
+          state.vehicles.push({
+            nopol: nopol,
+            nama_kendaraan: "",
+            jenis_kendaraan: "",
+            jenis_bbm_default: $("editFuelTypeInput").value,
+          });
+        }
+        writeLocalData();
+        closeEditModal();
+        renderAll();
+        showToast("Perubahan data " + nopol + " berhasil disimpan!");
+      }
+      updateLastKmBox();
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "Simpan Perubahan";
+    }
+  }
+
   async function openPhotoModal(url, title) {
     $("photoModalTitle").textContent = title || "Bukti Foto Pengisian BBM";
     var imgSrc = url;
@@ -839,25 +1020,47 @@
 
   document.addEventListener("DOMContentLoaded", function () {
     loadLocalSettings();
+    try {
+      state.adminUnlocked = sessionStorage.getItem(ADMIN_SESSION_KEY) === "1";
+    } catch (e) {
+      state.adminUnlocked = false;
+    }
     updateLiveClock();
     setInterval(updateLiveClock, 1000);
 
     document.querySelectorAll(".nav-tab").forEach(function (btn) {
       btn.addEventListener("click", function () {
-        var tab = btn.dataset.tab;
-        document.querySelectorAll(".nav-tab").forEach(function (b) {
-          b.classList.toggle("active", b.dataset.tab === tab);
-        });
-        document.querySelectorAll(".tab-panel").forEach(function (p) {
-          p.classList.toggle("active", p.id === "tab-" + tab);
-        });
-        if (tab === "recap") renderRecap();
+        activateTab(btn.dataset.tab);
       });
     });
 
     $("btnGoRecap").addEventListener("click", function () {
-      document.querySelector('.nav-tab[data-tab="recap"]').click();
+      activateTab("recap");
     });
+
+    $("btnLockAdmin").addEventListener("click", lockAdmin);
+
+    $("adminAuthForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      var entered = $("adminPasswordInput").value;
+      if (entered !== ADMIN_PASS) {
+        $("adminAuthError").classList.remove("hidden");
+        $("adminPasswordInput").select();
+        return;
+      }
+      state.adminUnlocked = true;
+      try { sessionStorage.setItem(ADMIN_SESSION_KEY, "1"); } catch (err) {}
+      var nextTab = state.pendingAdminTab || "recap";
+      closeAdminAuthModal();
+      updateModeIndicators();
+      renderRecentLogs();
+      activateTab(nextTab);
+      showToast("Akses admin dibuka.");
+    });
+
+    $("btnCloseAdminAuth").addEventListener("click", closeAdminAuthModal);
+    $("btnCancelAdminAuth").addEventListener("click", closeAdminAuthModal);
+    $("adminAuthBackdrop").addEventListener("click", closeAdminAuthModal);
 
     $("nopolInput").addEventListener("input", function (e) {
       e.target.value = e.target.value.toUpperCase();
@@ -1002,6 +1205,15 @@
         openPhotoModal(viewBtn.dataset.viewPhoto, viewBtn.dataset.viewTitle);
         return;
       }
+      var editLogBtn = e.target.closest("[data-edit-log]");
+      if (editLogBtn) {
+        if (!state.adminUnlocked) {
+          openAdminAuthModal();
+          return;
+        }
+        openEditModal(Number(editLogBtn.dataset.editLog));
+        return;
+      }
       var pickRow = e.target.closest("[data-pick-nopol]");
       if (pickRow) {
         $("filterNopol").value = pickRow.dataset.pickNopol;
@@ -1010,6 +1222,10 @@
       }
       var delLogBtn = e.target.closest("[data-del-log]");
       if (delLogBtn) {
+        if (!state.adminUnlocked) {
+          openAdminAuthModal();
+          return;
+        }
         var logId = Number(delLogBtn.dataset.delLog);
         if (!confirm("Hapus catatan pengisian ini?")) return;
         if (state.settings.mode === "cloud" && state.settings.scriptUrl) {
@@ -1025,6 +1241,10 @@
       }
       var delVehBtn = e.target.closest("[data-del-veh]");
       if (delVehBtn) {
+        if (!state.adminUnlocked) {
+          openAdminAuthModal();
+          return;
+        }
         var nopol = delVehBtn.dataset.delVeh;
         if (!confirm("Hapus armada " + nopol + "?")) return;
         if (state.settings.mode === "cloud" && state.settings.scriptUrl) {
@@ -1047,6 +1267,30 @@
       $("photoModal").classList.add("hidden");
       $("photoModalImg").src = "";
     });
+
+    $("editNopolInput").addEventListener("input", function (e) {
+      e.target.value = e.target.value.toUpperCase();
+    });
+    $("btnPickEditPhoto").addEventListener("click", function () {
+      $("editPhotoInput").click();
+    });
+    $("editPhotoInput").addEventListener("change", async function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      try {
+        var res = await compressImageFile(file);
+        state.editPhotoData = res.dataUrl;
+        state.editPhotoName = file.name || "foto_baru.jpg";
+        var kb = Math.round((res.dataUrl.length * 3) / 4 / 1024);
+        $("editPhotoStatus").textContent = "Foto baru siap: " + state.editPhotoName + " (~" + kb + " KB)";
+      } catch (err) {
+        showToast(err.message, "error");
+      }
+    });
+    $("editLogForm").addEventListener("submit", handleEditSubmit);
+    $("btnCloseEditModal").addEventListener("click", closeEditModal);
+    $("btnCancelEditModal").addEventListener("click", closeEditModal);
+    $("editModalBackdrop").addEventListener("click", closeEditModal);
 
     loadAppsScriptCode();
     syncData(false);

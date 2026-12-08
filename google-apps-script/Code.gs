@@ -141,6 +141,79 @@ function doGet(e) {
   }
 }
 
+function _uploadPhotoToDrive(photoData, mimeTypeHint, nopol, folderId) {
+  var now = new Date();
+  var tz = Session.getScriptTimeZone() || "Asia/Jakarta";
+  var b64 = photoData;
+  var mimeType = mimeTypeHint || "image/jpeg";
+  if (b64.indexOf("data:") === 0) {
+    var parts = b64.split(",");
+    var header = parts[0];
+    b64 = parts[1];
+    var m = header.match(/data:([^;]+);/);
+    if (m) mimeType = m[1];
+  }
+  var ext = mimeType.indexOf("png") !== -1 ? ".png" : ".jpg";
+  var filename = "BBM_" + nopol.replace(/[^A-Z0-9]+/g, "_") + "_" +
+    Utilities.formatDate(now, tz, "yyyyMMdd_HHmmss") + ext;
+  var bytes = Utilities.base64Decode(b64);
+  var blob = Utilities.newBlob(bytes, mimeType, filename);
+
+  var targetFolderId = folderId || FOLDER_ID;
+  var file = targetFolderId
+    ? DriveApp.getFolderById(targetFolderId).createFile(blob)
+    : DriveApp.createFile(blob);
+
+  file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+  return {
+    photoStorage: "gdrive",
+    photoDriveId: file.getId(),
+    photoUrl: file.getUrl()
+  };
+}
+
+function _recomputeSheetDistances(logsSheet, targetNopol) {
+  var normTarget = _normalizeNopol(targetNopol);
+  if (!normTarget) return;
+  var values = logsSheet.getDataRange().getValues();
+  if (values.length <= 1) return;
+
+  var matching = [];
+  for (var i = 1; i < values.length; i++) {
+    if (_normalizeNopol(values[i][3]) === normTarget) {
+      matching.push({
+        rowNum: i + 1,
+        id: Number(values[i][0]),
+        filledAt: String(values[i][1] || ""),
+        km: Number(values[i][5] || 0),
+        liters: Number(values[i][9] || 0)
+      });
+    }
+  }
+  matching.sort(function (a, b) {
+    if (a.filledAt < b.filledAt) return -1;
+    if (a.filledAt > b.filledAt) return 1;
+    return a.id - b.id;
+  });
+
+  var prevKm = null;
+  for (var j = 0; j < matching.length; j++) {
+    var item = matching[j];
+    var distanceKm = (prevKm !== null && item.km >= prevKm)
+      ? Math.round((item.km - prevKm) * 100) / 100
+      : null;
+    var kmPerLiter = (distanceKm !== null && distanceKm > 0 && item.liters > 0)
+      ? Math.round((distanceKm / item.liters) * 100) / 100
+      : null;
+    logsSheet.getRange(item.rowNum, 7, 1, 2).setValues([[
+      prevKm === null ? "" : prevKm,
+      distanceKm === null ? "" : distanceKm
+    ]]);
+    logsSheet.getRange(item.rowNum, 12).setValue(kmPerLiter === null ? "" : kmPerLiter);
+    prevKm = item.km;
+  }
+}
+
 function doPost(e) {
   var lock = LockService.getScriptLock();
   lock.waitLock(15000);
@@ -169,30 +242,10 @@ function doPost(e) {
       var photoStorage = "local";
 
       if (payload.photo_data) {
-        var b64 = payload.photo_data;
-        var mimeType = payload.mimeType || "image/jpeg";
-        if (b64.indexOf("data:") === 0) {
-          var parts = b64.split(",");
-          var header = parts[0];
-          b64 = parts[1];
-          var m = header.match(/data:([^;]+);/);
-          if (m) mimeType = m[1];
-        }
-        var ext = mimeType.indexOf("png") !== -1 ? ".png" : ".jpg";
-        var filename = "BBM_" + nopol.replace(/[^A-Z0-9]+/g, "_") + "_" +
-          Utilities.formatDate(now, tz, "yyyyMMdd_HHmmss") + ext;
-        var bytes = Utilities.base64Decode(b64);
-        var blob = Utilities.newBlob(bytes, mimeType, filename);
-
-        var targetFolderId = payload.folderId || FOLDER_ID;
-        var file = targetFolderId
-          ? DriveApp.getFolderById(targetFolderId).createFile(blob)
-          : DriveApp.createFile(blob);
-
-        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-        photoDriveId = file.getId();
-        photoUrl = file.getUrl();
-        photoStorage = "gdrive";
+        var uploaded = _uploadPhotoToDrive(payload.photo_data, payload.mimeType, nopol, payload.folderId);
+        photoDriveId = uploaded.photoDriveId;
+        photoUrl = uploaded.photoUrl;
+        photoStorage = uploaded.photoStorage;
       }
 
       // Hitung KM sebelumnya untuk nopol ini
@@ -266,12 +319,66 @@ function doPost(e) {
       });
     }
 
+    if (action === "update_log") {
+      var editId = Number(payload.id);
+      var updNopol = _normalizeNopol(payload.nopol);
+      if (!editId) throw new Error("ID data tidak valid.");
+      if (!updNopol) throw new Error("Nopol kendaraan wajib diisi.");
+
+      var updKm = Number(payload.odometer_km);
+      var updLiters = Number(payload.liters || 0);
+      var updCost = Number(payload.total_cost || 0);
+      var updFuel = String(payload.fuel_type || "Solar").trim();
+      var updDriver = String(payload.driver_name || "").trim();
+      var updSpbu = String(payload.spbu_location || "").trim();
+      var updNotes = String(payload.notes || "").trim();
+
+      var allRows = ctx.logsSheet.getDataRange().getValues();
+      for (var ur = 1; ur < allRows.length; ur++) {
+        if (Number(allRows[ur][0]) === editId) {
+          var rowNum = ur + 1;
+          var oldNopol = _normalizeNopol(allRows[ur][3]);
+          var keepStorage = allRows[ur][14] || "local";
+          var keepDriveId = allRows[ur][15] || "";
+          var keepPhotoUrl = allRows[ur][16] || "";
+
+          if (payload.photo_data) {
+            var newPhoto = _uploadPhotoToDrive(payload.photo_data, payload.mimeType, updNopol, payload.folderId);
+            keepStorage = newPhoto.photoStorage;
+            keepDriveId = newPhoto.photoDriveId;
+            keepPhotoUrl = newPhoto.photoUrl;
+          }
+
+          ctx.logsSheet.getRange(rowNum, 4, 1, 3).setValues([[updNopol, updDriver, updKm]]);
+          ctx.logsSheet.getRange(rowNum, 9, 1, 3).setValues([[updFuel, updLiters, updCost]]);
+          ctx.logsSheet.getRange(rowNum, 13, 1, 5).setValues([[
+            updSpbu, updNotes, keepStorage, keepDriveId, keepPhotoUrl
+          ]]);
+
+          var curVehs = _readVehicles(ctx.vehSheet);
+          if (!curVehs.some(function(v) { return _normalizeNopol(v.nopol) === updNopol; })) {
+            ctx.vehSheet.appendRow([updNopol, "", "", updFuel, String(allRows[ur][1] || "")]);
+          }
+
+          _recomputeSheetDistances(ctx.logsSheet, oldNopol);
+          if (updNopol !== oldNopol) {
+            _recomputeSheetDistances(ctx.logsSheet, updNopol);
+          }
+
+          return _jsonOut({ ok: true });
+        }
+      }
+      return _jsonOut({ ok: false, error: "Data tidak ditemukan." });
+    }
+
     if (action === "delete_log") {
       var targetId = Number(payload.id);
       var values = ctx.logsSheet.getDataRange().getValues();
       for (var r = values.length - 1; r >= 1; r--) {
         if (Number(values[r][0]) === targetId) {
+          var delRowNopol = _normalizeNopol(values[r][3]);
           ctx.logsSheet.deleteRow(r + 1);
+          _recomputeSheetDistances(ctx.logsSheet, delRowNopol);
           return _jsonOut({ ok: true });
         }
       }

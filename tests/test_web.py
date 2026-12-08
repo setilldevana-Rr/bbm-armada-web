@@ -28,6 +28,36 @@ class TestVercelWebApp(unittest.TestCase):
         with open(os.path.join(ROOT_DIR, "vercel.json"), "r", encoding="utf-8") as f:
             vc = json.load(f)
         self.assertEqual(vc.get("outputDirectory"), "public")
+        self.assertNotIn("public", vc)
+
+    def test_edit_feature_wiring_and_codegs_sync(self):
+        with open(os.path.join(ROOT_DIR, "google-apps-script", "Code.gs"), "r", encoding="utf-8") as f:
+            src_gs = f.read()
+        with open(os.path.join(PUBLIC_DIR, "Code.gs"), "r", encoding="utf-8") as f:
+            pub_gs = f.read()
+        self.assertEqual(src_gs, pub_gs)
+        self.assertIn('action === "update_log"', pub_gs)
+        self.assertIn("_recomputeSheetDistances", pub_gs)
+
+        with open(os.path.join(PUBLIC_DIR, "index.html"), "r", encoding="utf-8") as f:
+            html = f.read()
+        self.assertIn('id="editModal"', html)
+        self.assertIn('id="editLogForm"', html)
+        self.assertIn('id="adminAuthModal"', html)
+        self.assertIn('id="adminPasswordInput"', html)
+        self.assertIn('id="btnLockAdmin"', html)
+        self.assertIn('id="tab-driver" class="tab-panel active"', html)
+
+        with open(os.path.join(PUBLIC_DIR, "app.js"), "r", encoding="utf-8") as f:
+            app_js = f.read()
+        self.assertIn("data-edit-log", app_js)
+        self.assertIn('action: "update_log"', app_js)
+        self.assertIn('ADMIN_PASS = "Rhesky11"', app_js)
+        self.assertIn('tab === "recap" || tab === "settings"', app_js)
+        subprocess.run(
+            [JSC_PATH, "-e", f"new Function({json.dumps(app_js)});"],
+            check=True,
+        )
 
     def test_browser_xlsx_generator_via_jsc(self):
         self.assertTrue(os.path.isfile(JSC_PATH), "macOS jsc not found")

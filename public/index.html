@@ -26,6 +26,9 @@
 
       <div class="topbar-status">
         <span id="driveModeBadge" class="status-pill status-local">Mode Browser Lokal</span>
+        <button type="button" id="btnLockAdmin" class="btn-lock-admin hidden" title="Kunci kembali akses admin">
+          Kunci Admin
+        </button>
       </div>
     </div>
 
@@ -34,10 +37,10 @@
         <span class="tab-dot"></span> Input Driver
       </button>
       <button class="nav-tab" data-tab="recap" type="button">
-        Rekap &amp; Data BBM
+        <span class="tab-lock" aria-hidden="true">🔒</span> Rekap &amp; Data BBM
       </button>
       <button class="nav-tab" data-tab="settings" type="button">
-        Armada &amp; Cloud Drive
+        <span class="tab-lock" aria-hidden="true">🔒</span> Armada &amp; Cloud Drive
       </button>
     </nav>
   </header>
@@ -514,6 +517,119 @@
           Buka di Tab Baru / Google Drive
         </a>
       </div>
+    </div>
+  </div>
+
+  <div id="editModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="editModalBackdrop"></div>
+    <div class="modal-card modal-card-form">
+      <div class="modal-head">
+        <strong>Edit Data Pengisian BBM</strong>
+        <button type="button" id="btnCloseEditModal" class="btn btn-sm btn-outline">Batal</button>
+      </div>
+      <form id="editLogForm" class="modal-form" novalidate>
+        <input type="hidden" id="editLogId" />
+        <div class="helper-box" style="margin-top:0; margin-bottom:14px;">
+          Tanggal Pengisian (Otomatis): <strong id="editFilledAtText">-</strong>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="editNopolInput">Nopol Kendaraan <span class="req">*</span></label>
+            <input type="text" id="editNopolInput" list="nopolDatalist" required />
+          </div>
+          <div class="form-group">
+            <label for="editKmInput">KM Saat Pengisian <span class="req">*</span></label>
+            <input type="number" id="editKmInput" step="0.1" min="0" required />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="editFuelTypeInput">Jenis BBM <span class="req">*</span></label>
+            <select id="editFuelTypeInput">
+              <option value="Solar">Solar / Bio Solar</option>
+              <option value="Dexlite">Dexlite</option>
+              <option value="Pertamina Dex">Pertamina Dex</option>
+              <option value="Pertalite">Pertalite</option>
+              <option value="Pertamax">Pertamax</option>
+              <option value="Pertamax Turbo">Pertamax Turbo</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="editLitersInput">Jumlah Liter <span class="req">*</span></label>
+            <input type="number" id="editLitersInput" step="0.01" min="0" required />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="editCostInput">Total Biaya (Rp) <span class="req">*</span></label>
+            <input type="number" id="editCostInput" step="100" min="0" required />
+          </div>
+          <div class="form-group">
+            <label for="editDriverInput">Nama Driver</label>
+            <input type="text" id="editDriverInput" placeholder="Nama pengemudi" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="form-group">
+            <label for="editSpbuInput">Lokasi / Nama SPBU</label>
+            <input type="text" id="editSpbuInput" placeholder="SPBU" />
+          </div>
+          <div class="form-group">
+            <label for="editNotesInput">Catatan</label>
+            <input type="text" id="editNotesInput" placeholder="Opsional" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Foto Struk / Odometer (Opsional jika ingin ganti)</label>
+          <div class="edit-photo-row">
+            <input type="file" id="editPhotoInput" accept="image/*" class="hidden-file" />
+            <button type="button" id="btnPickEditPhoto" class="btn btn-sm btn-outline">
+              Ganti Foto Baru
+            </button>
+            <span id="editPhotoStatus" class="muted small">Mempertahankan foto yang ada</span>
+          </div>
+        </div>
+
+        <div class="modal-foot" style="padding: 12px 0 0; margin-top: 8px;">
+          <button type="button" id="btnCancelEditModal" class="btn btn-outline">Batal</button>
+          <button type="submit" id="btnSaveEditLog" class="btn btn-primary">Simpan Perubahan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="adminAuthModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-backdrop" id="adminAuthBackdrop"></div>
+    <div class="modal-card modal-card-auth">
+      <div class="modal-head">
+        <strong>Akses Khusus Admin</strong>
+        <button type="button" id="btnCloseAdminAuth" class="btn btn-sm btn-outline">Tutup</button>
+      </div>
+      <form id="adminAuthForm" class="modal-form" novalidate>
+        <p class="muted small" style="margin-top:0; margin-bottom:12px;">
+          Menu <strong>Rekap &amp; Data BBM</strong> serta <strong>Armada &amp; Cloud Drive</strong> dikunci. Masukkan sandi admin untuk melanjutkan.
+        </p>
+        <div class="form-group">
+          <label for="adminPasswordInput">Sandi Admin <span class="req">*</span></label>
+          <input
+            type="password"
+            id="adminPasswordInput"
+            placeholder="Masukkan sandi admin"
+            autocomplete="current-password"
+            required
+          />
+          <div id="adminAuthError" class="field-hint error-text hidden">Sandi admin salah.</div>
+        </div>
+        <div class="modal-foot" style="padding: 12px 0 0;">
+          <button type="button" id="btnCancelAdminAuth" class="btn btn-outline">Batal</button>
+          <button type="submit" class="btn btn-primary">Buka Akses Admin</button>
+        </div>
+      </form>
     </div>
   </div>
 

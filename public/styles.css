@@ -85,6 +85,37 @@ body {
   color: #94a3b8;
 }
 
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-lock-admin {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+  border-radius: 999px;
+  padding: 5px 11px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-lock-admin:hover {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(248, 113, 113, 0.5);
+  color: #fecaca;
+}
+
+.tab-lock {
+  font-size: 0.8rem;
+}
+
+.modal-card-auth { max-width: 420px; }
+.field-hint.error-text { color: var(--danger); font-weight: 600; }
+
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -233,6 +264,7 @@ input[type="text"],
 input[type="number"],
 input[type="date"],
 input[type="url"],
+input[type="password"],
 select {
   width: 100%;
   padding: 10px 12px;
@@ -498,6 +530,11 @@ tbody tr:hover { background: #f8fafc; }
 .modal-foot { border-bottom: none; border-top: 1px solid var(--border); justify-content: flex-end; }
 .modal-body { padding: 14px; text-align: center; background: #0f172a; }
 .modal-body img { max-width: 100%; max-height: 65vh; object-fit: contain; }
+.modal-card-form { max-width: 600px; max-height: 92vh; overflow-y: auto; }
+.modal-form { padding: 16px; }
+.modal-foot { gap: 8px; }
+.action-btns { display: inline-flex; gap: 6px; align-items: center; }
+.edit-photo-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
 .toast {
   position: fixed;
