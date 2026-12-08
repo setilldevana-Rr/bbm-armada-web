@@ -90,13 +90,12 @@
                 <label for="odometerInput">KM Saat Pengisian <span class="req">*</span></label>
                 <div class="input-with-unit">
                   <input
-                    type="number"
+                    type="text"
                     id="odometerInput"
                     name="odometer_km"
-                    inputmode="decimal"
-                    step="0.1"
-                    min="0"
-                    placeholder="Contoh: 125450"
+                    inputmode="numeric"
+                    autocomplete="off"
+                    placeholder="Contoh: 125.450"
                     required
                   />
                   <span class="unit">KM</span>
@@ -140,13 +139,12 @@
                 <div class="input-with-prefix">
                   <span class="prefix">Rp</span>
                   <input
-                    type="number"
+                    type="text"
                     id="costInput"
                     name="total_cost"
                     inputmode="numeric"
-                    step="100"
-                    min="0"
-                    placeholder="Contoh: 241400"
+                    autocomplete="off"
+                    placeholder="Contoh: 241.400"
                     required
                   />
                 </div>
@@ -540,7 +538,7 @@
           </div>
           <div class="form-group">
             <label for="editKmInput">KM Saat Pengisian <span class="req">*</span></label>
-            <input type="number" id="editKmInput" step="0.1" min="0" required />
+            <input type="text" id="editKmInput" inputmode="numeric" autocomplete="off" required />
           </div>
         </div>
 
@@ -565,7 +563,7 @@
         <div class="grid-2">
           <div class="form-group">
             <label for="editCostInput">Total Biaya (Rp) <span class="req">*</span></label>
-            <input type="number" id="editCostInput" step="100" min="0" required />
+            <input type="text" id="editCostInput" inputmode="numeric" autocomplete="off" required />
           </div>
           <div class="form-group">
             <label for="editDriverInput">Nama Driver</label>

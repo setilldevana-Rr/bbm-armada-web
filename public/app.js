@@ -64,6 +64,66 @@
     });
   }
 
+  function formatGroupedDigits(raw) {
+    var digits = String(raw === null || raw === undefined ? "" : raw).replace(/\D+/g, "");
+    if (!digits) return "";
+    // Remove leading zeros except single "0"
+    digits = digits.replace(/^0+(?=\d)/, "");
+    return digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  }
+
+  function formatGroupedIntValue(val) {
+    if (val === null || val === undefined || val === "") return "";
+    var num = Math.round(Number(val));
+    if (!Number.isFinite(num) || num < 0) return "";
+    return formatGroupedDigits(String(num));
+  }
+
+  function parseGroupedInt(val) {
+    var digits = String(val === null || val === undefined ? "" : val).replace(/\D+/g, "");
+    if (!digits) return NaN;
+    return Number(digits);
+  }
+
+  function bindGroupedIntegerInput(el, onChange) {
+    if (!el) return;
+    el.addEventListener("keydown", function (e) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === "." || e.key === ",") {
+        e.preventDefault();
+        return;
+      }
+      if (e.key && e.key.length === 1 && !/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+      }
+    });
+
+    el.addEventListener("beforeinput", function (e) {
+      if (e.inputType === "insertText" && e.data && /[^0-9]/.test(e.data)) {
+        e.preventDefault();
+      }
+    });
+
+    el.addEventListener("input", function () {
+      var raw = el.value;
+      var selStart = el.selectionStart !== null ? el.selectionStart : raw.length;
+      var digitsBefore = raw.slice(0, selStart).replace(/\D+/g, "").length;
+      var formatted = formatGroupedDigits(raw);
+      el.value = formatted;
+
+      if (document.activeElement === el && el.setSelectionRange) {
+        var newPos = 0;
+        var seen = 0;
+        while (newPos < formatted.length && seen < digitsBefore) {
+          if (/\d/.test(formatted.charAt(newPos))) seen++;
+          newPos++;
+        }
+        el.setSelectionRange(newPos, newPos);
+      }
+      if (typeof onChange === "function") onChange();
+    });
+  }
+
   function formatDateTimeID(iso) {
     if (!iso) return "-";
     var d = new Date(iso);
@@ -460,8 +520,8 @@
 
   function updateDistancePreview() {
     var hint = $("distancePreview");
-    var km = Number($("odometerInput").value);
-    if (!km || state.lastKmForNopol === null) {
+    var km = parseGroupedInt($("odometerInput").value);
+    if (!Number.isFinite(km) || km < 0 || state.lastKmForNopol === null) {
       hint.textContent = "";
       hint.className = "field-hint";
       return;
@@ -471,9 +531,15 @@
       hint.textContent = "Perhatian: KM (" + formatNum(km) + ") lebih kecil dari KM terakhir (" + formatNum(state.lastKmForNopol) + ").";
       hint.className = "field-hint warn";
     } else {
-      hint.textContent = "Estimasi jarak tempuh: +" + formatNum(diff, 1) + " km sejak pengisian terakhir.";
+      hint.textContent = "Estimasi jarak tempuh: +" + formatNum(diff, 0) + " km sejak pengisian terakhir.";
       hint.className = "field-hint";
     }
+  }
+
+  function updatePricePerLiterHint() {
+    var l = Number($("litersInput").value);
+    var c = parseGroupedInt($("costInput").value);
+    $("pricePerLiterHint").textContent = l > 0 && c > 0 ? "Estimasi: " + formatIDR(c / l) + "/liter" : "";
   }
 
   function renderVehiclesUI() {
@@ -748,16 +814,16 @@
   async function handleFuelSubmit(e) {
     e.preventDefault();
     var nopol = normalizeNopol($("nopolInput").value);
-    var km = Number($("odometerInput").value);
+    var km = parseGroupedInt($("odometerInput").value);
     var liters = Number($("litersInput").value);
-    var cost = Number($("costInput").value);
+    var cost = parseGroupedInt($("costInput").value);
 
     if (!nopol) return showToast("Nopol kendaraan wajib diisi.", "error");
-    if (!Number.isFinite(km) || $("odometerInput").value === "" || km < 0) {
-      return showToast("KM saat pengisian wajib diisi.", "error");
+    if (!Number.isFinite(km) || km < 0) {
+      return showToast("KM saat pengisian wajib diisi dengan angka valid.", "error");
     }
     if (!liters || liters <= 0) return showToast("Jumlah liter wajib diisi.", "error");
-    if (!cost || cost <= 0) return showToast("Total biaya BBM wajib diisi.", "error");
+    if (!Number.isFinite(cost) || cost <= 0) return showToast("Total biaya BBM wajib diisi.", "error");
     if (!state.selectedPhotoData) return showToast("Mohon sertakan foto struk / odometer.", "error");
 
     var btn = $("btnSubmitFuel");
@@ -843,10 +909,10 @@
     $("editLogId").value = item.id;
     $("editFilledAtText").textContent = formatDateTimeID(item.filled_at);
     $("editNopolInput").value = item.nopol || "";
-    $("editKmInput").value = item.odometer_km !== undefined ? item.odometer_km : "";
+    $("editKmInput").value = formatGroupedIntValue(item.odometer_km);
     $("editFuelTypeInput").value = item.fuel_type || "Solar";
     $("editLitersInput").value = item.liters !== undefined ? item.liters : "";
-    $("editCostInput").value = item.total_cost !== undefined ? item.total_cost : "";
+    $("editCostInput").value = formatGroupedIntValue(item.total_cost);
     $("editDriverInput").value = item.driver_name || "";
     $("editSpbuInput").value = item.spbu_location || "";
     $("editNotesInput").value = item.notes || "";
@@ -867,16 +933,16 @@
     e.preventDefault();
     var id = Number($("editLogId").value);
     var nopol = normalizeNopol($("editNopolInput").value);
-    var km = Number($("editKmInput").value);
+    var km = parseGroupedInt($("editKmInput").value);
     var liters = Number($("editLitersInput").value);
-    var cost = Number($("editCostInput").value);
+    var cost = parseGroupedInt($("editCostInput").value);
 
     if (!nopol) return showToast("Nopol kendaraan wajib diisi.", "error");
-    if (!Number.isFinite(km) || $("editKmInput").value === "" || km < 0) {
+    if (!Number.isFinite(km) || km < 0) {
       return showToast("KM saat pengisian wajib diisi dengan angka valid.", "error");
     }
     if (!liters || liters <= 0) return showToast("Jumlah liter wajib diisi.", "error");
-    if (!cost || cost <= 0) return showToast("Total biaya BBM wajib diisi.", "error");
+    if (!Number.isFinite(cost) || cost <= 0) return showToast("Total biaya BBM wajib diisi.", "error");
 
     var btn = $("btnSaveEditLog");
     btn.disabled = true;
@@ -1066,17 +1132,11 @@
       e.target.value = e.target.value.toUpperCase();
       updateLastKmBox();
     });
-    $("odometerInput").addEventListener("input", updateDistancePreview);
-    $("litersInput").addEventListener("input", function () {
-      var l = Number($("litersInput").value);
-      var c = Number($("costInput").value);
-      $("pricePerLiterHint").textContent = l > 0 && c > 0 ? "Estimasi: " + formatIDR(c / l) + "/liter" : "";
-    });
-    $("costInput").addEventListener("input", function () {
-      var l = Number($("litersInput").value);
-      var c = Number($("costInput").value);
-      $("pricePerLiterHint").textContent = l > 0 && c > 0 ? "Estimasi: " + formatIDR(c / l) + "/liter" : "";
-    });
+    bindGroupedIntegerInput($("odometerInput"), updateDistancePreview);
+    $("litersInput").addEventListener("input", updatePricePerLiterHint);
+    bindGroupedIntegerInput($("costInput"), updatePricePerLiterHint);
+    bindGroupedIntegerInput($("editKmInput"));
+    bindGroupedIntegerInput($("editCostInput"));
 
     $("btnTakePhoto").addEventListener("click", function () { $("photoCameraInput").click(); });
     $("btnChoosePhoto").addEventListener("click", function () { $("photoGalleryInput").click(); });

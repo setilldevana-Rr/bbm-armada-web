@@ -47,6 +47,10 @@ class TestVercelWebApp(unittest.TestCase):
         self.assertIn('id="adminPasswordInput"', html)
         self.assertIn('id="btnLockAdmin"', html)
         self.assertIn('id="tab-driver" class="tab-panel active"', html)
+        for field_id in ("odometerInput", "costInput", "editKmInput", "editCostInput"):
+            self.assertIn(f'id="{field_id}"', html)
+            self.assertNotIn(f'type="number"\n                    id="{field_id}"', html)
+            self.assertNotIn(f'type="number" id="{field_id}"', html)
 
         with open(os.path.join(PUBLIC_DIR, "app.js"), "r", encoding="utf-8") as f:
             app_js = f.read()
@@ -54,10 +58,40 @@ class TestVercelWebApp(unittest.TestCase):
         self.assertIn('action: "update_log"', app_js)
         self.assertIn('ADMIN_PASS = "Rhesky11"', app_js)
         self.assertIn('tab === "recap" || tab === "settings"', app_js)
+        self.assertIn("bindGroupedIntegerInput", app_js)
         subprocess.run(
             [JSC_PATH, "-e", f"new Function({json.dumps(app_js)});"],
             check=True,
         )
+
+    def test_grouped_digits_formatter_via_jsc(self):
+        script = """
+        function formatGroupedDigits(raw) {
+          var digits = String(raw === null || raw === undefined ? "" : raw).replace(/\\D+/g, "");
+          if (!digits) return "";
+          digits = digits.replace(/^0+(?=\\d)/, "");
+          return digits.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ".");
+        }
+        function parseGroupedInt(val) {
+          var digits = String(val === null || val === undefined ? "" : val).replace(/\\D+/g, "");
+          if (!digits) return NaN;
+          return Number(digits);
+        }
+        var cases = [
+          [formatGroupedDigits("125450"), "125.450"],
+          [formatGroupedDigits("2500000"), "2.500.000"],
+          [formatGroupedDigits("12.34,5a"), "12.345"],
+          [formatGroupedDigits("001500"), "1.500"],
+          [String(parseGroupedInt("125.450")), "125450"],
+          [String(parseGroupedInt("2.500.000")), "2500000"]
+        ];
+        for (var i = 0; i < cases.length; i++) {
+          if (cases[i][0] !== cases[i][1]) {
+            throw new Error("Mismatch: " + cases[i][0] + " != " + cases[i][1]);
+          }
+        }
+        """
+        subprocess.run([JSC_PATH, "-e", script], check=True)
 
     def test_browser_xlsx_generator_via_jsc(self):
         self.assertTrue(os.path.isfile(JSC_PATH), "macOS jsc not found")
